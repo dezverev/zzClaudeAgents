@@ -115,9 +115,11 @@ if (-not (Test-Path -LiteralPath $absLedger -PathType Leaf)) {
   $phases = New-Object System.Collections.Generic.List[string]
   $scores = New-Object System.Collections.Generic.List[int]
   foreach ($lineRaw in (Get-Content -LiteralPath $absLedger)) {
-    if ($lineRaw -notlike "*$run*") { continue }
+    # Select on the marker prefix for THIS run, not on the run ID anywhere in
+    # the line — prose naming the run must not break parsing, while a marker
+    # malformed after the prefix still fails closed below.
     $line = $lineRaw.Trim()
-    if (-not $line.StartsWith($prefix)) { $ledgerErr = "A line mentions the run ID but is not a well-formed checkpoint marker: $line"; break }
+    if (-not $line.StartsWith($prefix)) { continue }
     if (-not $line.EndsWith($suffix))   { $ledgerErr = "Malformed checkpoint marker (must end with ``% -->``): $line"; break }
     $mid = $line.Substring($prefix.Length, $line.Length - $prefix.Length - $suffix.Length)
     $p = $mid.IndexOf(':')
