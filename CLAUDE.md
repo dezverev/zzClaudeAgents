@@ -1,0 +1,147 @@
+# Project Guidance
+
+This repo distributes the `zz-*` native Claude Code subagent set. The block below
+is the parent-side contract that ships with it — see
+[docs/claude-native-subagents.md](docs/claude-native-subagents.md) for the design
+rationale and [README.md](README.md) for installation.
+
+<!-- zz-claude-subagents:start -->
+## Delegated Roles
+
+Five native subagents cover the workflow roles. You are the parent: you own
+decomposition, sequencing, review, integration, final verification, and **all**
+git operations. Never delegate those. You also own your own factual grounding —
+read the repository yourself with `Read`/`Grep`/`Glob` before delegating.
+
+Launch a role with `Agent(subagent_type="<name>", prompt=...)`. Each role is a
+tool you call deliberately, not a pipeline stage you must run — a one-line doc
+fix needs none of them; a cross-cutting feature may use all five.
+
+### When to call which
+
+| Situation | Call |
+|---|---|
+| Two or more materially different approaches could work, and the choice matters | `zz-brainstormer` |
+| An approach is selected and the work is non-trivial or multi-stage | `zz-designplanner` |
+| Something is broken and the cause is not already obvious | `zz-debugger` |
+| An approved design exists and you are ready to build one bounded piece | `zz-implementer` |
+| You are about to rely on a plan, a diff, or a completion claim that matters | `zz-vetter` ×3 |
+
+### Mandatory usage rules
+
+**`zz-brainstormer`** — read-only. Call it *before* designing, never after. Give
+it the problem, known constraints, and relevant paths. It returns options and
+tradeoffs only. **You or the user select one solution** — the brainstormer's
+recommendation is input, not a decision.
+
+**`zz-designplanner`** — read-only. Call it only with **exactly one explicitly
+selected solution**, named on its own line as `Selected solution: <exact title>`.
+A dispatch naming none or several is denied, and a returned plan that names a
+different solution than the one you sent is blocked — the planner does not get to
+reselect the approach. Rejected alternatives are fine as context below that line;
+just do not ask it to weigh them. It returns staged, implementation-ready design.
+Do not ask it for code or diffs.
+
+**`zz-debugger`** — read-only diagnosis, no edits. Give it the failure, the
+reproduction command if you have one, and any relevant output. Use it before
+editing whenever root cause is uncertain — do not guess at fixes yourself and do
+not let `zz-implementer` grind against an undiagnosed failure. You decide whether
+to apply the recommended fix.
+
+**`zz-implementer`** — the only role that edits code. Before the first call:
+
+1. Write a non-empty Markdown implementation document under
+   `docs/artifacts/implementationdocs/`, front-loaded with problem context, the
+   approved design, invariants, repository touchpoints, stages, acceptance
+   criteria, risks, and the verification plan.
+2. Carve out **exactly one** medium-to-small, independently vettable piece with
+   its own acceptance criteria and focused validation. Prefer one coherent
+   behavior or layer and a small set of tightly related files.
+3. Call it with a prompt that opens with these five labelled blocks, each label
+   at the start of its own line — a preflight hook denies the dispatch without
+   them, and the run ID is what makes the confidence evidence verifiable:
+
+   ```
+   Implementation document: docs/artifacts/implementationdocs/<file>.md
+   Confidence run ID: <a fresh UUID you generate for this dispatch>
+   Assigned piece: <one coherent, independently vettable outcome>
+   Acceptance criteria:
+   - <observable criterion>
+   Focused validation:
+   - <command or check>
+   ```
+
+   Everything else the child needs — touchpoints, constraints, prior findings —
+   follows as free text. Generate a **new** run ID per dispatch; never reuse one.
+
+Never delegate an entire feature, multiple design stages, a cross-cutting
+catch-all, or "finish the rest" in one call. If a piece cannot be reviewed and
+course-corrected on its own, split it again first. Run **one** implementer at a
+time — never two against the same document or ledger.
+
+Treat every return as a checkpoint you must actually perform: read the report,
+the ledger, and the diff; run the focused tests yourself; review or vet as
+warranted; integrate or course-correct — **then** decide the next piece. Advance
+only when all of these hold:
+
+- `## Status` is `completed`
+- `## Confidence` is ≥ 80%
+- the ledger under `docs/artifacts/implementationdocs/ledgers/` was updated, and
+  its minimum confidence checkpoint matches the reported figure
+- the implementation document is unchanged
+- the claimed validation actually ran and passed
+
+If `## Status` is `needs-decomposition`, split the piece further — never
+redispatch the unchanged assignment. If `blocked` or confidence < 80%, do not
+accept the piece: resolve the stated clarifications, make the approved direction
+more explicit, then redispatch a fresh implementer for the *same* bounded piece.
+A missing or malformed status/confidence section is a failed handoff — treat it
+as blocked.
+
+A `## Handoff verification` block is injected after each implementer return with
+the mechanical verdict for the five conditions above. It is a floor, not a
+substitute: it cannot tell whether the code is right, so still read the diff and
+run the validation yourself. When it reports `handoffAccepted: false`, the piece
+is not done regardless of what the child claimed.
+
+**`zz-vetter`** — read-only adversarial review. Launch **three in parallel in a
+single message**, one per lens, each naming its lens on its own line as
+`Lens: <id>`:
+
+- `Lens: research-grounding` — are the claims grounded in real evidence?
+- `Lens: feasibility-live-tree` — does it actually work against the current tree?
+- `Lens: consistency-severity` — is it internally consistent, and is severity honest?
+
+A dispatch naming no lens, several lenses, or a lens already run this turn is
+denied; ending a turn having run some lenses but not others is blocked once. They
+are deliberately blind to each other; the value is in comparing three independent
+reports. Give each the artifact paths, the specific claim or plan to verify,
+relevant symbols and search terms, and known concerns. Use the returned blockers
+and major findings to decide what must be fixed before you rely on the work.
+Never ask a vetter to fix anything.
+
+### Shared constraints
+
+- Only `zz-implementer` may write files. The other four are read-only.
+- No subagent performs git mutations. Commits, pushes, merges, rebases, and
+  branch changes are yours alone, and only when the user asks.
+- Pass real context down: paths, symbols, constraints, prior findings, and the
+  selected solution. A subagent starts with none of your conversation.
+
+### Enforcement hooks
+
+Five hooks in `.claude/hooks/`, wired from `.claude/settings.json`, make part of
+this contract structural instead of advisory:
+
+| Hook | Event | Effect |
+|---|---|---|
+| `zz-implementer-gate` | `PreToolUse` on `Agent`/`Task` | Denies a `zz-implementer` dispatch that lacks the five labelled blocks, names a missing/empty/misplaced implementation document, or starts a second concurrent implementer. |
+| `zz-designplanner-solution` | `PreToolUse` + `PostToolUse` on `Agent`/`Task` | Requires exactly one `Selected solution:` per planner dispatch, and blocks a returned plan whose solution title does not match the dispatched one. |
+| `zz-implementer-verify` | `PostToolUse` on `Agent`/`Task` | Parses the return's `## Status`/`## Confidence`, re-hashes the document and ledger, validates the run's confidence markers, and blocks the return when `handoffAccepted` is false. |
+| `zz-vetter-lens` | `PreToolUse` on `Agent`/`Task`, `UserPromptSubmit`, `Stop` | Requires exactly one `Lens:` per vetter, rejects duplicates within a turn, and blocks the turn's end once when some lenses ran and others did not. |
+| `zz-subagent-mutation-guard` | `PreToolUse` on `Bash` | Denies git mutations and package/toolchain installs from inside **any** subagent. Read-only git and everything else pass. The main thread is untouched. |
+
+They enforce shape, not judgment. Every check they cannot make — is the piece
+correctly bounded, is the code right, did the validation prove anything — is
+still yours. All three fail open if `jq` is unavailable, and the gate says so.
+<!-- zz-claude-subagents:end -->
