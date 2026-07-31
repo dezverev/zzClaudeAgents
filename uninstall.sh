@@ -154,7 +154,9 @@ if [ -f "$CLAUDE_MD" ] && grep -qF "$MARK_START" "$CLAUDE_MD"; then
       sed -i '$ d' "$tmp" 2>/dev/null || { head -n -1 "$tmp" > "$tmp.x" && mv "$tmp.x" "$tmp"; }
     done
     if [ -s "$tmp" ]; then
-      printf '\n' >> "$tmp"; mv "$tmp" "$CLAUDE_MD"
+      # No extra newline here: stripping trailing blanks already left the file
+      # ending in exactly one, and adding another leaves a stray blank line.
+      mv "$tmp" "$CLAUDE_MD"
       step "kept the rest of your CLAUDE.md"
     else
       rm -f "$tmp" "$CLAUDE_MD"

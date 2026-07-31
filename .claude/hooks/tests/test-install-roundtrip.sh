@@ -38,7 +38,7 @@ cat > "$T/.claude/settings.json" <<'EOF'
   }
 }
 EOF
-MY_CLAUDE_MD="$(cat "$T/CLAUDE.md")"
+cp "$T/CLAUDE.md" "$WORK/CLAUDE.md.orig"   # byte-exact reference
 
 echo "== install =="
 OUT="$(run_install "$T")"
@@ -101,7 +101,8 @@ check "our own hook still intact" \
 check "no zz hook entries remain" \
   "$(jq -r '[.hooks // {} | to_entries[] | .value[].hooks[].command] | map(select(test("/zz-"))) | length' "$T/.claude/settings.json")" "0"
 check "contract block gone" "$(grep -c 'zz-claude-subagents' "$T/CLAUDE.md" || true)" "0"
-check "CLAUDE.md restored byte-for-byte" "$(cat "$T/CLAUDE.md")" "$MY_CLAUDE_MD"
+if cmp -s "$T/CLAUDE.md" "$WORK/CLAUDE.md.orig"; then ok "CLAUDE.md restored byte-for-byte"
+else bad "CLAUDE.md restored byte-for-byte" "$(diff "$WORK/CLAUDE.md.orig" "$T/CLAUDE.md" | head -5)"; fi
 
 echo "== uninstall from a clean target is a clear no-op =="
 CLEAN="$WORK/clean"; mkdir -p "$CLEAN"
