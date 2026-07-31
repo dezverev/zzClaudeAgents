@@ -54,12 +54,26 @@ if ($WithTests) {
   $found = Get-ChildItem -LiteralPath (Join-Path $SourceDir '.claude/hooks/tests') -Filter '*.sh' -File -ErrorAction SilentlyContinue
   foreach ($f in $found) { $files += ".claude/hooks/tests/$($f.Name)" }
 }
+# Last, so uninstall deletes them after everything they are responsible for.
+$files += '.claude/zz-uninstall.sh'
+$files += '.claude/zz-uninstall.ps1'
+
 if ($files.Count -eq 0) { Die "no zz-* files found under $SourceDir/.claude" }
+
+# Destination paths and source paths are the same, except the uninstallers,
+# which ship into the target's .claude/ so removal never needs the network.
+function Get-SourcePath ([string]$dst) {
+  switch ($dst) {
+    '.claude/zz-uninstall.sh'  { return 'uninstall.sh' }
+    '.claude/zz-uninstall.ps1' { return 'uninstall.ps1' }
+    default { return $dst }
+  }
+}
 
 Say "Files ($($files.Count)):"
 $conflicts = 0
 foreach ($f in $files) {
-  $src = Join-Path $SourceDir $f
+  $src = Join-Path $SourceDir (Get-SourcePath $f)
   $dst = Join-Path $Target $f
   if (Test-Path -LiteralPath $dst -PathType Leaf) {
     $same = (Get-FileHash -LiteralPath $src).Hash -eq (Get-FileHash -LiteralPath $dst).Hash
@@ -78,7 +92,7 @@ if (-not $DryRun) {
     $dst = Join-Path $Target $f
     $dir = Split-Path -Parent $dst
     if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
-    Copy-Item -LiteralPath (Join-Path $SourceDir $f) -Destination $dst -Force
+    Copy-Item -LiteralPath (Join-Path $SourceDir (Get-SourcePath $f)) -Destination $dst -Force
     if ($f -like '*.sh' -and $IsLinux -or $f -like '*.sh' -and $IsMacOS) { & chmod +x $dst 2>$null }
   }
 }
@@ -213,6 +227,6 @@ if ($DryRun) {
   Say ""
   Say "Verify with /agents in Claude Code, or:"
   Say "  Get-ChildItem $Target/.claude/agents/zz-*.md"
-  Say "Remove with:"
-  Say "  $SourceDir/uninstall.ps1 $Target"
+  Say "Remove with (no network or clone needed):"
+  Say "  .claude\zz-uninstall.ps1"
 }

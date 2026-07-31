@@ -85,8 +85,12 @@ say "Files:"
 KEPT=0
 REMOVED=0
 MISSING=0
+SELF=""
 while IFS=$'\t' read -r f want; do
   [ -n "$f" ] || continue
+  # Defer our own removal: if any file is kept, the user needs this script to
+  # still be here to re-run with --force.
+  case "$f" in .claude/zz-uninstall.*) SELF="$SELF$f"$'\n'; continue ;; esac
   path="$TARGET/$f"
   if [ ! -f "$path" ]; then step "gone       $f"; MISSING=$((MISSING+1)); continue; fi
   have="$(hash_of "$path")"
@@ -167,8 +171,13 @@ fi
 if [ "$DRY_RUN" -eq 0 ]; then
   if [ "$KEPT" -gt 0 ]; then
     say ""
-    say "Manifest kept: $KEPT modified file(s) were not removed, so it still describes them."
+    say "Manifest and uninstaller kept: $KEPT modified file(s) were not removed."
+    say "Re-run with --force to finish, or delete them yourself."
   else
+    # Everything else is gone, so remove ourselves last.
+    printf '%s' "$SELF" | while IFS= read -r sf; do
+      [ -n "$sf" ] && rm -f "$TARGET/$sf"
+    done
     rm -f "$MANIFEST"
     # Prune directories we created, only when empty.
     for d in .claude/hooks/tests .claude/hooks .claude/agents .claude; do

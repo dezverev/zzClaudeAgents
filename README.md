@@ -50,27 +50,50 @@ is unchanged. Claude's built-in `Explore` agent is deliberately left enabled.
 
 ## Install into another repo
 
-The repo is **private**, so there is no `curl | sh` one-liner — clone it first,
-then run the installer against the target:
+Run this **from the root of the repo you want it in**. It fetches from GitHub,
+installs, and cleans up after itself:
 
 ```sh
-gh repo clone dezverev/zzClaudeAgents
-cd zzClaudeAgents
-./install.sh /path/to/your-repo          # --dry-run first, if you like
+gh api -H "Accept: application/vnd.github.raw" \
+  repos/dezverev/zzClaudeAgents/contents/install-remote.sh | sh
 ```
 
 ```powershell
-gh repo clone dezverev/zzClaudeAgents
-cd zzClaudeAgents
-.\install.ps1 C:\path\to\your-repo
+gh api -H "Accept: application/vnd.github.raw" `
+  repos/dezverev/zzClaudeAgents/contents/install-remote.ps1 | Invoke-Expression
 ```
 
-It installs four things: the six agents, the seven hooks (both `.sh` and
-`.ps1`), the hook wiring merged into `.claude/settings.json`, and the parent
-contract between the `zz-claude-subagents` markers in `CLAUDE.md`. Your own
-settings, hooks and `CLAUDE.md` content are preserved — the merge is by hook
-matcher, so an existing `Bash` matcher gains our entry rather than being
-replaced.
+The repo is **private**, so the fetch needs credentials — `gh auth login` is the
+simplest. Without `gh`, export a token and use curl instead:
+
+```sh
+curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" \
+  https://api.github.com/repos/dezverev/zzClaudeAgents/contents/install-remote.sh | sh
+```
+
+Pass options through the pipe with `sh -s --`, or via `ZZ_ARGS` in PowerShell:
+
+```sh
+... | sh -s -- --dry-run
+... | sh -s -- --force --with-tests
+```
+
+Other knobs, as environment variables: `ZZ_REF` (branch or tag, default `main`),
+`ZZ_TARGET` (destination, default the current directory), `ZZ_REPO`.
+
+Already have a clone? Skip the bootstrap and run the installer directly:
+
+```sh
+./install.sh /path/to/your-repo
+```
+
+### What it installs
+
+Four things: the six agents, the seven hooks (both `.sh` and `.ps1`), the hook
+wiring merged into `.claude/settings.json`, and the parent contract between the
+`zz-claude-subagents` markers in `CLAUDE.md`. Your own settings, hooks and
+`CLAUDE.md` content are preserved — the settings merge is by hook matcher, so an
+existing `Bash` matcher gains our entry rather than being replaced.
 
 | Flag | Effect |
 |---|---|
@@ -83,12 +106,15 @@ before merging, so nothing duplicates.
 
 ### Uninstall
 
+Install drops the uninstaller into your repo, so removal needs no network and no
+clone. From the same repo root:
+
 ```sh
-./uninstall.sh /path/to/your-repo        # --force to remove files you edited
+.claude/zz-uninstall.sh          # --force to remove files you have edited
 ```
 
 ```powershell
-.\uninstall.ps1 C:\path\to\your-repo
+.\.claude\zz-uninstall.ps1
 ```
 
 Install records what it owns in `.claude/zz-agents-manifest.json`, including
@@ -99,10 +125,14 @@ empty. **A file you have edited since install is reported and kept**, not
 deleted, unless you pass `--force`. The uninstaller reads the manifest and the
 `zz-` naming convention only, so it works long after you delete the clone.
 
+If some files were kept because you edited them, the uninstaller and manifest
+are kept too, so `--force` can still finish the job later.
+
 `.claude/hooks/tests/test-install-roundtrip.sh` proves the round trip against a
-throwaway repo that has its own hooks and `CLAUDE.md`: 34 checks, including that
-`CLAUDE.md` comes back byte-for-byte and the user's own hook survives both
-directions. Run it against the PowerShell scripts with `ZZ_INSTALL_IMPL=ps1`.
+throwaway repo that has its own hooks and `CLAUDE.md`: 38 checks, including that
+`CLAUDE.md` comes back byte-for-byte, that the user's own hook survives both
+directions, and that the shipped uninstaller removes itself last. Run it against
+the PowerShell scripts with `ZZ_INSTALL_IMPL=ps1`.
 
 `install.sh` needs `jq` to edit `settings.json` safely and says so if it is
 missing; `install.ps1` parses JSON natively and needs nothing.

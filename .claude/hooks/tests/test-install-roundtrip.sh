@@ -49,6 +49,9 @@ check "seven sh hooks installed" "$(ls "$T/.claude/hooks/" 2>/dev/null | grep -c
 check "seven ps1 hooks installed" "$(ls "$T/.claude/hooks/" 2>/dev/null | grep -c '^zz-.*\.ps1$')" "7"
 check "tests not installed by default" "$(ls "$T/.claude/hooks/tests" 2>/dev/null | wc -l | tr -d ' ')" "0"
 if [ -x "$T/.claude/hooks/zz-implementer-gate.sh" ]; then ok "sh hooks are executable"; else bad "sh hooks are executable"; fi
+check "uninstaller shipped into target" "$([ -f "$T/.claude/zz-uninstall.sh" ] && echo yes || echo no)" "yes"
+check "ps1 uninstaller shipped too" "$([ -f "$T/.claude/zz-uninstall.ps1" ] && echo yes || echo no)" "yes"
+if [ -x "$T/.claude/zz-uninstall.sh" ]; then ok "shipped uninstaller is executable"; else bad "shipped uninstaller is executable"; fi
 check "manifest written" "$([ -f "$T/.claude/zz-agents-manifest.json" ] && echo yes || echo no)" "yes"
 check "manifest is valid json" "$(jq -e . "$T/.claude/zz-agents-manifest.json" >/dev/null 2>&1 && echo yes || echo no)" "yes"
 
@@ -79,13 +82,18 @@ case "$OUT" in *KEPT*) ok "uninstaller reported it as kept" ;; *) bad "uninstall
 check "manifest kept while a file is unaccounted for" \
   "$([ -f "$T/.claude/zz-agents-manifest.json" ] && echo yes || echo no)" "yes"
 
-echo "== uninstall --force is clean =="
-OUT="$(run_uninstall "$T" --force)"
+echo "== uninstall --force is clean (via the SHIPPED uninstaller) =="
+if [ "$IMPL" = "ps1" ]; then
+  OUT="$("$PWSH" -NoProfile -File "$T/.claude/zz-uninstall.ps1" "$T" -Force 2>&1)"
+else
+  OUT="$("$T/.claude/zz-uninstall.sh" "$T" --force 2>&1)"
+fi
 [ $? -eq 0 ] || bad "uninstaller exit status" "$OUT"
 
 check "no zz agents left" "$(ls "$T/.claude/agents" 2>/dev/null | grep -c '^zz-' || true)" "0"
 check "no zz hooks left" "$(ls "$T/.claude/hooks" 2>/dev/null | grep -c '^zz-' || true)" "0"
 check "manifest gone" "$([ -f "$T/.claude/zz-agents-manifest.json" ] && echo yes || echo no)" "no"
+check "shipped uninstaller removed itself" "$([ -f "$T/.claude/zz-uninstall.sh" ] && echo yes || echo no)" "no"
 check "our own permission still intact" \
   "$(jq -r '.permissions.allow[0]' "$T/.claude/settings.json")" "Bash(npm test)"
 check "our own hook still intact" \

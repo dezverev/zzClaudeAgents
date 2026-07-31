@@ -73,6 +73,17 @@ MANIFEST=".claude/zz-agents-manifest.json"
 MARK_START="<!-- zz-claude-subagents:start -->"
 MARK_END="<!-- zz-claude-subagents:end -->"
 
+# Destination paths and source paths are the same, except the uninstallers,
+# which ship into the target's .claude/ so removal never needs the network or
+# a clone of this repo.
+src_for() {
+  case "$1" in
+    .claude/zz-uninstall.sh)  printf 'uninstall.sh' ;;
+    .claude/zz-uninstall.ps1) printf 'uninstall.ps1' ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
+
 hash_of() {
   if command -v sha256sum >/dev/null 2>&1; then sha256sum "$1" | cut -d' ' -f1
   else shasum -a 256 "$1" | cut -d' ' -f1; fi
@@ -94,12 +105,15 @@ if [ "$WITH_TESTS" -eq 1 ]; then
     cd "$SOURCE_DIR" && ls .claude/hooks/tests/*.sh 2>/dev/null
   )
 fi
+# Last, so uninstall deletes them after everything they are responsible for.
+FILES+=(".claude/zz-uninstall.sh" ".claude/zz-uninstall.ps1")
+
 [ "${#FILES[@]}" -gt 0 ] || die "no zz-* files found under $SOURCE_DIR/.claude"
 
 say "Files (${#FILES[@]}):"
 CONFLICTS=0
 for f in "${FILES[@]}"; do
-  src="$SOURCE_DIR/$f"; dst="$TARGET/$f"
+  src="$SOURCE_DIR/$(src_for "$f")"; dst="$TARGET/$f"
   if [ -f "$dst" ] && ! cmp -s "$src" "$dst"; then
     if [ "$FORCE" -eq 1 ]; then step "overwrite  $f  (differs; --force)"
     else step "CONFLICT   $f  (exists and differs — re-run with --force to replace)"; CONFLICTS=$((CONFLICTS+1)); fi
@@ -115,7 +129,7 @@ fi
 if [ "$DRY_RUN" -eq 0 ]; then
   for f in "${FILES[@]}"; do
     mkdir -p "$TARGET/$(dirname "$f")"
-    cp "$SOURCE_DIR/$f" "$TARGET/$f"
+    cp "$SOURCE_DIR/$(src_for "$f")" "$TARGET/$f"
     case "$f" in *.sh) chmod +x "$TARGET/$f" ;; esac
   done
 fi
@@ -238,6 +252,6 @@ else
   say ""
   say "Verify with /agents in Claude Code, or:"
   say "  ls $TARGET/.claude/agents/zz-*.md"
-  say "Remove with:"
-  say "  $SOURCE_DIR/uninstall.sh $TARGET"
+  say "Remove with (no network or clone needed):"
+  say "  .claude/zz-uninstall.sh"
 fi

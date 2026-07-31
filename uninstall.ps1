@@ -47,10 +47,13 @@ Say ""
 
 # ---------------------------------------------------------------- files ------
 Say "Files:"
-$kept = 0; $removed = 0; $missing = 0
+$kept = 0; $removed = 0; $missing = 0; $self = @()
 foreach ($prop in $manifest.files.PSObject.Properties) {
   $rel = $prop.Name
   $want = [string]$prop.Value
+  # Defer our own removal: if any file is kept, the user needs this script to
+  # still be here to re-run with -Force.
+  if ($rel -like '.claude/zz-uninstall.*') { $self += $rel; continue }
   $path = Join-Path $Target $rel
   if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { Step "gone       $rel"; $missing++; continue }
   $have = (Get-FileHash -LiteralPath $path).Hash.ToLower()
@@ -131,8 +134,14 @@ if (Test-Path -LiteralPath $claudeMd -PathType Leaf) {
 if (-not $DryRun) {
   if ($kept -gt 0) {
     Say ""
-    Say "Manifest kept: $kept modified file(s) were not removed, so it still describes them."
+    Say "Manifest and uninstaller kept: $kept modified file(s) were not removed."
+    Say "Re-run with -Force to finish, or delete them yourself."
   } else {
+    # Everything else is gone, so remove ourselves last.
+    foreach ($sf in $self) {
+      $sp = Join-Path $Target $sf
+      if (Test-Path -LiteralPath $sp -PathType Leaf) { Remove-Item -LiteralPath $sp -Force }
+    }
     Remove-Item -LiteralPath $manifestPath -Force
     foreach ($d in @('.claude/hooks/tests', '.claude/hooks', '.claude/agents', '.claude')) {
       $p = Join-Path $Target $d
