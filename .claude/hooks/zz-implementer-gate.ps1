@@ -129,9 +129,20 @@ if ($nDoc -eq 1) {
   if (-not $docFwd.StartsWith("$docRoot/")) { $errors.Add("The implementation document must live under ``$docRoot/`` (got ``$doc``).") }
   if ($docFwd.StartsWith("$ledgerRoot/"))   { $errors.Add("The implementation document must not be inside ``$ledgerRoot/`` — that directory is the child's own ledger space.") }
 
+  # Resolve against the payload cwd first, then known fallbacks. A path that
+  # exists under any of them is the document the parent meant; denying because
+  # one candidate root was wrong would be a false negative on real work.
   $absDoc = Join-Path $cwd $docFwd
   if (-not (Test-Path -LiteralPath $absDoc -PathType Leaf)) {
-    $errors.Add("No file at ``$doc``. Write the implementation document first — problem context, approved design, invariants, repository touchpoints, stages, acceptance criteria, risks, verification plan — then dispatch against it.")
+    $gitRoot = (& git rev-parse --show-toplevel 2>$null)
+    foreach ($root in @($env:CLAUDE_PROJECT_DIR, $gitRoot, (Get-Location).Path)) {
+      if ([string]::IsNullOrWhiteSpace($root)) { continue }
+      $candidate = Join-Path $root $docFwd
+      if (Test-Path -LiteralPath $candidate -PathType Leaf) { $absDoc = $candidate; break }
+    }
+  }
+  if (-not (Test-Path -LiteralPath $absDoc -PathType Leaf)) {
+    $errors.Add("No file at ``$doc`` (looked for ``$(Join-Path $cwd $docFwd)``). Write the implementation document first — problem context, approved design, invariants, repository touchpoints, stages, acceptance criteria, risks, verification plan — then dispatch against it.")
   } elseif ((Get-Item -LiteralPath $absDoc).Length -eq 0) {
     $errors.Add("``$doc`` is empty. The child treats it as the authoritative design; an empty document guarantees a blocked handoff.")
   }
@@ -164,7 +175,7 @@ $ledger  = "$ledgerRoot/$docBase.ledger.md"
   "RUN=$run"
   "DOC=$docFwd"
   "LEDGER=$ledger"
-  "CWD=$cwd"
+  "CWD=$($absDoc.Substring(0, $absDoc.Length - $docFwd.Length - 1))"
   "DOCHASH=$(Get-FileHashOrDash (Join-Path $cwd $docFwd))"
   "LEDGERHASH=$(Get-FileHashOrDash (Join-Path $cwd $ledger))"
 ) | Set-Content -LiteralPath $active -Encoding UTF8

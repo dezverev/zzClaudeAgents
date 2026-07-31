@@ -110,6 +110,19 @@ ACTIVE="$TMPDIR/claude-zz-implementer/$SESSION/active"
 check "snapshot written" "RUN=$RUNID" "$(cat "$ACTIVE" 2>/dev/null)"
 check "ledger path derived" "LEDGER=docs/artifacts/implementationdocs/ledgers/feature-x.ledger.md" "$(cat "$ACTIVE" 2>/dev/null)"
 
+# The document must still resolve when the payload's cwd is wrong but a known
+# fallback root is right — a wrong cwd must not deny real work.
+BADCWD="$(jq -n --arg p "$GOOD_PROMPT" --arg s "cwdtest-$$" --arg c "/nonexistent/path" \
+  '{session_id:$s,cwd:$c,tool_name:"Agent",tool_input:{subagent_type:"zz-implementer",prompt:$p}}' \
+  | CLAUDE_PROJECT_DIR="$WORK/repo" run_hook zz-implementer-gate)"
+check_empty "wrong cwd still resolves via CLAUDE_PROJECT_DIR" "$BADCWD"
+
+NOWHERE="$(jq -n --arg p "$GOOD_PROMPT" --arg s "cwdtest2-$$" --arg c "/nonexistent/path" \
+  '{session_id:$s,cwd:$c,tool_name:"Agent",tool_input:{subagent_type:"zz-implementer",prompt:$p}}' \
+  | CLAUDE_PROJECT_DIR="/also/nonexistent" run_hook zz-implementer-gate)"
+check "genuinely missing document still denied" 'No file at' "$NOWHERE"
+check "denial names the path it checked"        'looked for' "$NOWHERE"
+
 MUTEX="$(mk_payload "$GOOD_PROMPT" | gate)"
 check "second concurrent implementer denied" 'already active' "$MUTEX"
 

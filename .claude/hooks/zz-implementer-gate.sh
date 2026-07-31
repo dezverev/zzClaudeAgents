@@ -199,9 +199,18 @@ if [ "$NDOC" = "1" ]; then
   case "$DOC" in
     "$LEDGER_ROOT"/*) add_error "The implementation document must not be inside \`${LEDGER_ROOT}/\` — that directory is the child's own ledger space." ;;
   esac
+  # Resolve against the payload cwd first, then known fallbacks. A path that
+  # exists under any of them is the document the parent meant; denying because
+  # one candidate root was wrong would be a false negative on real work.
   ABS_DOC="$CWD/$DOC"
   if [ ! -f "$ABS_DOC" ]; then
-    add_error "No file at \`${DOC}\`. Write the implementation document first — problem context, approved design, invariants, repository touchpoints, stages, acceptance criteria, risks, verification plan — then dispatch against it."
+    for root in "${CLAUDE_PROJECT_DIR:-}" "$(git rev-parse --show-toplevel 2>/dev/null || true)" "$PWD"; do
+      [ -n "$root" ] || continue
+      if [ -f "$root/$DOC" ]; then ABS_DOC="$root/$DOC"; break; fi
+    done
+  fi
+  if [ ! -f "$ABS_DOC" ]; then
+    add_error "No file at \`${DOC}\` (looked for \`${CWD}/${DOC}\`). Write the implementation document first — problem context, approved design, invariants, repository touchpoints, stages, acceptance criteria, risks, verification plan — then dispatch against it."
   elif [ ! -s "$ABS_DOC" ]; then
     add_error "\`${DOC}\` is empty. The child treats it as the authoritative design; an empty document guarantees a blocked handoff."
   fi
@@ -236,7 +245,7 @@ LEDGER="$LEDGER_ROOT/${DOC_BASE}.ledger.md"
   printf 'RUN=%s\n' "$RUN"
   printf 'DOC=%s\n' "$DOC"
   printf 'LEDGER=%s\n' "$LEDGER"
-  printf 'CWD=%s\n' "$CWD"
+  printf 'CWD=%s\n' "${ABS_DOC%/$DOC}"
   printf 'DOCHASH=%s\n' "$(file_hash "$CWD/$DOC")"
   printf 'LEDGERHASH=%s\n' "$(file_hash "$CWD/$LEDGER")"
 } >"$ACTIVE" 2>/dev/null || true
