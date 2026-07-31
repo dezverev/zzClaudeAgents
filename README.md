@@ -50,24 +50,62 @@ is unchanged. Claude's built-in `Explore` agent is deliberately left enabled.
 
 ## Install into another repo
 
-Copy the agents, the hooks, and merge the guidance block:
+The repo is **private**, so there is no `curl | sh` one-liner — clone it first,
+then run the installer against the target:
 
 ```sh
-cp -r /path/to/zzClaudeAgents/.claude/agents/zz-*.md <target-repo>/.claude/agents/
-cp -r /path/to/zzClaudeAgents/.claude/hooks/zz-*.{sh,ps1} <target-repo>/.claude/hooks/
-chmod +x <target-repo>/.claude/hooks/zz-*.sh
+gh repo clone dezverev/zzClaudeAgents
+cd zzClaudeAgents
+./install.sh /path/to/your-repo          # --dry-run first, if you like
 ```
 
-Then merge the `hooks` section of this repo's `.claude/settings.json` into the
-target's — it references the scripts through `${CLAUDE_PROJECT_DIR}`, so no paths
-change — and paste the `zz-claude-subagents` block from this repo's `CLAUDE.md`
-into the target repo's `CLAUDE.md`, markers included, so a future installer can
-find and replace it.
+```powershell
+gh repo clone dezverev/zzClaudeAgents
+cd zzClaudeAgents
+.\install.ps1 C:\path\to\your-repo
+```
 
-The hooks are optional: skip them and the set still works exactly as documented,
-with the contract enforced by the parent model alone. Keeping them without the
-`CLAUDE.md` block is the one combination to avoid — the gate would reject every
-dispatch a parent that has not read the contract makes.
+It installs four things: the six agents, the seven hooks (both `.sh` and
+`.ps1`), the hook wiring merged into `.claude/settings.json`, and the parent
+contract between the `zz-claude-subagents` markers in `CLAUDE.md`. Your own
+settings, hooks and `CLAUDE.md` content are preserved — the merge is by hook
+matcher, so an existing `Bash` matcher gains our entry rather than being
+replaced.
+
+| Flag | Effect |
+|---|---|
+| `--dry-run` / `-DryRun` | Print every change; write nothing |
+| `--force` / `-Force` | Overwrite target files that differ from this source |
+| `--with-tests` / `-WithTests` | Also install `.claude/hooks/tests/` |
+
+Re-running upgrades in place: the installer strips its own previous wiring
+before merging, so nothing duplicates.
+
+### Uninstall
+
+```sh
+./uninstall.sh /path/to/your-repo        # --force to remove files you edited
+```
+
+```powershell
+.\uninstall.ps1 C:\path\to\your-repo
+```
+
+Install records what it owns in `.claude/zz-agents-manifest.json`, including
+each file's hash. Uninstall removes exactly those files, strips only the `zz`
+hook entries from `settings.json`, and deletes only the marked `CLAUDE.md`
+block — everything else is left alone, and directories are removed only when
+empty. **A file you have edited since install is reported and kept**, not
+deleted, unless you pass `--force`. The uninstaller reads the manifest and the
+`zz-` naming convention only, so it works long after you delete the clone.
+
+`.claude/hooks/tests/test-install-roundtrip.sh` proves the round trip against a
+throwaway repo that has its own hooks and `CLAUDE.md`: 34 checks, including that
+`CLAUDE.md` comes back byte-for-byte and the user's own hook survives both
+directions. Run it against the PowerShell scripts with `ZZ_INSTALL_IMPL=ps1`.
+
+`install.sh` needs `jq` to edit `settings.json` safely and says so if it is
+missing; `install.ps1` parses JSON natively and needs nothing.
 
 Agents can also be installed user-wide by copying them to `~/.claude/agents/`
 instead, in which case they are available in every project — but the parent
