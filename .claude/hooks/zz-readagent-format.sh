@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Request/report contract for zz-readagent.
 #
-# Upstream (zzHostWebsite) enforced this through a typed MCP tool: `question`
-# was a required argument, `paths`/`symbols`/`searchTerms`/`lineRanges` were
-# typed optionals, and the scope boundary — "not a reasoning, review, or
-# implementation-analysis agent" — was restated a dozen times in the parent
-# prompt because nothing could enforce it. Native subagents take one free-text
+# The private predecessor of this set enforced this through a typed MCP tool:
+# `question` was a required argument, `paths`/`symbols`/`searchTerms`/
+# `lineRanges` were typed optionals, and the scope boundary — "not a reasoning,
+# review, or implementation-analysis agent" — was restated a dozen times in the
+# parent prompt because nothing could enforce it. Native subagents take one free-text
 # prompt and parse nothing, so this hook re-imposes both halves:
 #
 #   zz-readagent-format.sh gate     <- PreToolUse, matcher "Agent|Task"

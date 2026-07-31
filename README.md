@@ -82,9 +82,18 @@ Claude Code fixes a subagent's model in its frontmatter `model:` field. To move 
 role to a different tier, edit that field in the agent file. There is no runtime
 override.
 
+## Licence
+
+MIT. See [LICENSE](LICENSE).
+
+Not affiliated with or endorsed by Anthropic; it just follows Claude Code's
+subagent and hook conventions.
+
 ## Relation to upstream
 
-Ported from the `zz-claude-subagents` set in `zzHostWebsite`, which wires its
+Ported from the `zz-claude-subagents` set in `zzHostWebsite` — a private
+predecessor repo, referenced here for provenance rather than as something you
+can go and read — which wires its
 `readsubagent` grounding role as a skill backed by a local-model (Qwen) MCP
 server. Here that role is `zz-readagent` — a native Claude subagent on sonnet
 with the same contract and no server to install. Claude's built-in `Explore`
