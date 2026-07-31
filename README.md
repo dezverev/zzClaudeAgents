@@ -16,6 +16,10 @@ without it.
 | `zz-implementer` | One bounded implementation piece | opus | **yes** |
 | `zz-vetter` | Independent adversarial review | sonnet | no |
 
+Honestly I am still not sure if the brainstormer/designplanner is worth it in this port of the Pi system.
+
+In my Pi setup its a quick toggle to enable/disable them for simpler tasks. I am conflicted how much they help vs how much time they take/scope they bloat sometimes.
+
 Agent files live in `.claude/agents/`. The parent contract lives in
 [CLAUDE.md](CLAUDE.md), delimited by `<!-- zz-claude-subagents:start -->` /
 `<!-- zz-claude-subagents:end -->`. The agent files alone are not the system —
