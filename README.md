@@ -2,7 +2,8 @@
 
 Six focused native Claude Code subagents, a parent delegation contract, and
 seven enforcement hooks. Nothing to install but files — no MCP server, no local
-model service. The hooks need only `jq`, and fail open without it.
+model service. The hooks are POSIX shell and need only `jq`; they fail open
+without it.
 
 ## Included agents
 
@@ -32,7 +33,10 @@ that field to move a role to another tier. There is no runtime override.
 ## Requirements
 
 - Claude Code with subagents and hooks enabled
-- `jq` for the hooks (optional — without it they fail open)
+- `jq` for the hooks (optional — without it they fail open silently)
+- On Windows, [Git for Windows](https://git-scm.com/download/win) — Claude Code
+  runs hook commands under Git Bash when it is installed, and the hooks are
+  shell scripts. There are no PowerShell ports.
 
 ## Install
 
@@ -40,7 +44,7 @@ Copy the agents and hooks into your repository:
 
 ```sh
 cp -r /path/to/zzClaudeAgents/.claude/agents/zz-*.md <target-repo>/.claude/agents/
-cp -r /path/to/zzClaudeAgents/.claude/hooks/zz-*.{sh,ps1} <target-repo>/.claude/hooks/
+cp -r /path/to/zzClaudeAgents/.claude/hooks/zz-*.sh <target-repo>/.claude/hooks/
 chmod +x <target-repo>/.claude/hooks/zz-*.sh
 ```
 
@@ -60,8 +64,7 @@ Verify with `/agents` in Claude Code.
 ## Test
 
 ```sh
-bash .claude/hooks/tests/test-zz-hooks.sh
-ZZ_HOOK_IMPL=ps1 bash .claude/hooks/tests/test-zz-hooks.sh   # needs pwsh on PATH
+for t in .claude/hooks/tests/test-*.sh; do bash "$t"; done
 ```
 
 ## Workflow rules

@@ -180,8 +180,17 @@ preceded the design, or that the parent actually read what came back.
 
 ## Status
 
-First distribution copy plus the enforcement hooks. Both implementations are
-covered: the five suites under `.claude/hooks/tests/` run against the shell
-hooks by default and against the PowerShell ports with `ZZ_HOOK_IMPL=ps1`, and
-both pass. Client installers (`install-claude-subagents.{sh,ps1}`, catalog
-entries, manifest) are a follow-up and intentionally not built yet.
+First distribution copy plus the enforcement hooks. The five suites under
+`.claude/hooks/tests/` run against the shell hooks and pass.
+
+The hooks are POSIX shell only. PowerShell ports existed briefly and were
+removed: nothing selected between the two — `.claude/settings.json` named the
+`.sh` files exclusively, so the ports were reachable only from the test harness,
+and Claude Code has no per-platform field in a hook entry to choose between
+them. Claude Code runs a shell-form hook command under Git Bash on Windows when
+it is installed, which makes the shell scripts the portable path and the second
+implementation pure maintenance cost. Windows support is therefore "install Git
+for Windows," and `jq` remains the one external dependency.
+
+Client installers (`install-claude-subagents.sh`, catalog entries, manifest) are
+a follow-up and intentionally not built yet.
