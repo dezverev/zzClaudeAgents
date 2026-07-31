@@ -8,19 +8,19 @@ rationale and [README.md](README.md) for installation.
 <!-- zz-claude-subagents:start -->
 ## Delegated Roles
 
-Five native subagents cover the workflow roles. You are the parent: you own
+Six native subagents cover the workflow roles. You are the parent: you own
 decomposition, sequencing, review, integration, final verification, and **all**
-git operations. Never delegate those. You also own your own factual grounding —
-read the repository yourself with `Read`/`Grep`/`Glob` before delegating.
+git operations. Never delegate those.
 
 Launch a role with `Agent(subagent_type="<name>", prompt=...)`. Each role is a
 tool you call deliberately, not a pipeline stage you must run — a one-line doc
-fix needs none of them; a cross-cutting feature may use all five.
+fix needs none of them; a cross-cutting feature may use all six.
 
 ### When to call which
 
 | Situation | Call |
 |---|---|
+| You are about to read into an unfamiliar subsystem, or need a factual where/what/which answer | `zz-readagent` |
 | Two or more materially different approaches could work, and the choice matters | `zz-brainstormer` |
 | An approach is selected and the work is non-trivial or multi-stage | `zz-designplanner` |
 | Something is broken and the cause is not already obvious | `zz-debugger` |
@@ -28,6 +28,27 @@ fix needs none of them; a cross-cutting feature may use all five.
 | You are about to rely on a plan, a diff, or a completion claim that matters | `zz-vetter` ×3 |
 
 ### Mandatory usage rules
+
+**`zz-readagent`** — read-only scout. Call it *before* reading into an
+unfamiliar area: it burns its own context on the search and returns a cited map
+plus the smallest read list, so the grounding reads never land in yours. Ask one
+factual question on its own line as `Question: <where/what/which>`, then give it
+whatever scope you already have (paths, symbols, search terms, line ranges) as
+free text. Then read the ranges it returns yourself.
+
+It refuses judgment by design — correctness, bugs, review, root cause, and
+"should we" are denied at dispatch and routed to `zz-vetter`, `zz-debugger`, or
+`zz-brainstormer`. Its report must lead with `## Answer` and cite `path:line`;
+an uncited report is blocked, because a scout report that reads as grounded and
+isn't is worse than none. Skip it when you already know the file and the range —
+just read it.
+
+It is the one role the other agents may also call: `zz-brainstormer`,
+`zz-designplanner`, `zz-debugger`, and `zz-implementer` carry the `Agent` tool
+and may dispatch the scout mid-run, so their own exploration stays out of your
+context too. `zz-vetter` deliberately cannot — a verifier that delegates its
+inspection is not verifying. A hook denies every other nested dispatch, so no
+child can spawn an implementer, a vetter, or a second design.
 
 **`zz-brainstormer`** — read-only. Call it *before* designing, never after. Give
 it the problem, known constraints, and relevant paths. It returns options and
@@ -122,7 +143,10 @@ Never ask a vetter to fix anything.
 
 ### Shared constraints
 
-- Only `zz-implementer` may write files. The other four are read-only.
+- Only `zz-implementer` may write files. The other five are read-only.
+- `zz-readagent` is the only subagent a subagent may dispatch. Everything else
+  is yours to sequence: a child that needs implementation, review, diagnosis, or
+  a new design returns and says so.
 - No subagent performs git mutations. Commits, pushes, merges, rebases, and
   branch changes are yours alone, and only when the user asks.
 - Pass real context down: paths, symbols, constraints, prior findings, and the
@@ -130,11 +154,13 @@ Never ask a vetter to fix anything.
 
 ### Enforcement hooks
 
-Five hooks in `.claude/hooks/`, wired from `.claude/settings.json`, make part of
+Seven hooks in `.claude/hooks/`, wired from `.claude/settings.json`, make part of
 this contract structural instead of advisory:
 
 | Hook | Event | Effect |
 |---|---|---|
+| `zz-readagent-format` | `PreToolUse` + `PostToolUse` on `Agent`/`Task` | Requires a `Question:` per scout dispatch, denies requests for a verdict, and blocks a returned report that does not lead with `## Answer` or cites no `path:line`. |
+| `zz-subagent-nesting-guard` | `PreToolUse` on `Agent`/`Task` | Denies any dispatch from **inside** a subagent that targets anything but `zz-readagent`. Your own dispatches are untouched. |
 | `zz-implementer-gate` | `PreToolUse` on `Agent`/`Task` | Denies a `zz-implementer` dispatch that lacks the five labelled blocks, names a missing/empty/misplaced implementation document, or starts a second concurrent implementer. |
 | `zz-designplanner-solution` | `PreToolUse` + `PostToolUse` on `Agent`/`Task` | Requires exactly one `Selected solution:` per planner dispatch, and blocks a returned plan whose solution title does not match the dispatched one. |
 | `zz-implementer-verify` | `PostToolUse` on `Agent`/`Task` | Parses the return's `## Status`/`## Confidence`, re-hashes the document and ledger, validates the run's confidence markers, and blocks the return when `handoffAccepted` is false. |

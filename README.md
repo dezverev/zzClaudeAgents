@@ -1,12 +1,12 @@
 # zzClaudeAgents
 
 Distribution repo for the `zz-*` native Claude Code subagent set: a
-minimum-complete agentic workflow expressed as five subagents plus a parent-side
+minimum-complete agentic workflow expressed as six subagents plus a parent-side
 contract.
 
 This copy is **self-contained** — no MCP servers, no local-model dependency,
 nothing to install but files. Every agent grounds itself with the built-in
-`Read`/`Grep`/`Glob` tools. Three optional hooks turn the riskiest parts of the
+`Read`/`Grep`/`Glob` tools. Seven optional hooks turn the riskiest parts of the
 parent contract from advice into enforcement; they need only `jq` and fail open
 without it.
 
@@ -14,6 +14,7 @@ without it.
 
 | Role | File | Model | Writes files |
 |---|---|---|---|
+| Scouting | `.claude/agents/zz-readagent.md` | sonnet | no |
 | Options | `.claude/agents/zz-brainstormer.md` | sonnet | no |
 | Design | `.claude/agents/zz-designplanner.md` | opus | no |
 | Diagnosis | `.claude/agents/zz-debugger.md` | sonnet | no |
@@ -25,15 +26,17 @@ Plus the parent-side rules in [CLAUDE.md](CLAUDE.md), delimited by
 agent files alone are not the system — the parent contract is what makes the
 handoffs, the one-piece-at-a-time rule, and the three-lens vetting call hold.
 
-And five enforcement hooks:
+And seven enforcement hooks:
 
 | Hook | Event | Enforces |
 |---|---|---|
+| `.claude/hooks/zz-readagent-format.{sh,ps1}` | `PreToolUse` + `PostToolUse` on `Agent`/`Task` | The scout contract — one `Question:` per dispatch, no requests for a verdict, and a returned report that leads with `## Answer` and cites `path:line` |
 | `.claude/hooks/zz-implementer-gate.{sh,ps1}` | `PreToolUse` on `Agent`/`Task` | The `zz-implementer` dispatch contract — labelled blocks, a real implementation document, one implementer at a time |
 | `.claude/hooks/zz-implementer-verify.{sh,ps1}` | `PostToolUse` on `Agent`/`Task` | The handoff — status/confidence contract, ledger confidence markers, document unchanged, ledger written |
 | `.claude/hooks/zz-designplanner-solution.{sh,ps1}` | `PreToolUse` + `PostToolUse` on `Agent`/`Task` | One selected solution per design — named on dispatch, echoed unchanged in the returned plan |
 | `.claude/hooks/zz-vetter-lens.{sh,ps1}` | `PreToolUse` on `Agent`/`Task`, `UserPromptSubmit`, `Stop` | Three-lens vetting — one lens per dispatch, no duplicates, no turn ending on a partial set |
 | `.claude/hooks/zz-subagent-mutation-guard.{sh,ps1}` | `PreToolUse` on `Bash` | No git mutations and no package/toolchain installs from inside any subagent |
+| `.claude/hooks/zz-subagent-nesting-guard.{sh,ps1}` | `PreToolUse` on `Agent`/`Task` | A subagent may dispatch `zz-readagent` and nothing else |
 
 Their tests live in `.claude/hooks/tests/` and run with `bash <file>` — no
 harness needed. The same suites exercise the PowerShell ports:
@@ -81,10 +84,12 @@ override.
 
 ## Relation to upstream
 
-Ported from the `zz-claude-subagents` set in `zzHostWebsite`, which additionally
-wires a `readsubagent` grounding skill backed by a local-model MCP server, plus
-hooks that nudge toward it and block the generic Explore scout. Those parts are
-deliberately excluded here — with `readsubagent` absent there is nothing better
-to steer Explore toward, so it stays enabled. See
+Ported from the `zz-claude-subagents` set in `zzHostWebsite`, which wires its
+`readsubagent` grounding role as a skill backed by a local-model (Qwen) MCP
+server. Here that role is `zz-readagent` — a native Claude subagent on sonnet
+with the same contract and no server to install. Claude's built-in `Explore`
+agent stays enabled: upstream blocks it because `readsubagent` replaces it, but
+`zz-readagent` is a narrower, cited, judgment-refusing scout rather than a
+general fan-out search, so the two are worth having side by side. See
 [docs/claude-native-subagents.md](docs/claude-native-subagents.md) for what that
 changes.

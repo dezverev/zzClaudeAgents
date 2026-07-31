@@ -1,8 +1,8 @@
 # The zz-* native Claude Code subagent set
 
-These five roles are a port of the zzPi plug set — `brainstormer`,
-`designplanner`, `debuggersubagent`, `implementationsubagent`, and
-`vettingagents` — onto native Claude Code subagents.
+These six roles are a port of the zzPi plug set — `readsubagent`,
+`brainstormer`, `designplanner`, `debuggersubagent`, `implementationsubagent`,
+and `vettingagents` — onto native Claude Code subagents.
 
 Pi enforced those contracts with extension code: mandatory system-prompt
 injection, JSON schema parsing, and post-run verification of ledgers and
@@ -11,21 +11,57 @@ the port's baseline trades enforcement for legibility: each role is a subagent
 file carrying the ported prompt and output contract, and the parent's obligations
 move into a `CLAUDE.md` block the base model reads every session.
 
-Five of the lost guarantees have since been recovered as Claude Code hooks — the
-dispatch schema, post-run handoff verification, three-lens completeness, the
-single-selected-solution contract, and the no-subagent-mutation rule. See
-[Recovered by hooks](#recovered-by-hooks).
+Seven of the lost guarantees have since been recovered as Claude Code hooks —
+the dispatch schema, post-run handoff verification, three-lens completeness, the
+single-selected-solution contract, the scout's question/citation contract, the
+delegation graph, and the no-subagent-mutation rule. See [Recovered by hooks](#recovered-by-hooks).
 
 ## Design decisions
 
-**Native Claude models, in-harness.** The five roles run on Claude models via the
+**Native Claude models, in-harness.** The six roles run on Claude models via the
 Agent tool rather than shelling out to an external runner. That keeps real
 subagent isolation, streaming, and the permission system, and it avoids extra
 servers to install and debug.
 
 **Self-contained grounding.** Every role grounds itself with `Read`/`Grep`/`Glob`
-against the live tree. There is no delegated read-planning step and no local-model
-dependency, so the set drops into any repo with nothing but the files.
+against the live tree — no local-model dependency, so the set drops into any repo
+with nothing but the files. `zz-readagent` adds a delegated read-planning step
+on top (below), available to the parent and to every role except `zz-vetter`.
+
+**`zz-readagent` replaces a local model with a cheap Claude one.** Upstream's
+`readsubagent` is an MCP server that spawns a headless `pi` child running Qwen
+via LM Studio — the point being that grounding reads cost nothing in the parent's
+context and nothing on the API bill. The port keeps the first half and gives up
+the second: `zz-readagent` is a native subagent on `sonnet`, so reads still land
+in an isolated context and only the cited report comes back, but they are now
+billed. In exchange it drops the server, the local-model dependency, the
+`.mcp.json` wiring, and the "be patient, the local model is slow" caveat the
+skill had to carry — and the report format becomes enforceable, which it never
+was upstream.
+
+Three real differences from upstream, worth knowing before relying on it:
+
+- **Nesting is granted, then narrowed by a hook.** Upstream expressed the
+  delegation graph with per-plug tool lists: `readsubagent` was in
+  `brainstormer`, `designplanner`, `debuggersubagent`, and
+  `implementationsubagent`'s `DEFAULT_TOOLS`, and in `vettingagents`'
+  `EXCLUDED_CHILD_TOOLS` — a verifier that delegates its inspection is not
+  verifying. The port matches that split, but frontmatter cannot: per the
+  subagent docs, "in a subagent definition, listing `Agent` in `tools` lets that
+  subagent spawn subagents of its own … but any type list inside the parentheses
+  is ignored", and `permissions.deny` is settings-level so it would block the
+  parent too. So the four carry a bare `Agent` and
+  `zz-subagent-nesting-guard` supplies the allowlist: from inside a subagent,
+  every target but `zz-readagent` is denied.
+- **No `Explore` block.** Upstream's `block-explore-subagent` hook denies
+  Claude's built-in scout outright because `readsubagent` supersedes it. Here
+  `Explore` stays enabled: `zz-readagent` is narrower by construction — one
+  question, cited, judgment refused — and a broad fan-out search is still worth
+  having. The two answer different questions.
+- **No nudge hook.** Upstream's `readsubagent-nudge` fires on the first `Read` of
+  an implementation file each turn. Not ported: the `CLAUDE.md` table says when
+  to scout, and a per-read nudge to a *billed* agent is a worse trade than a
+  nudge to a free local one.
 
 **`zz-vetter` is one agent, called three times.** Pi's `vettingagents` fans out to
 three child processes internally. Here the parent launches three `zz-vetter`
@@ -49,7 +85,7 @@ wrapper. Substance unchanged: checkpoints before/during/before-return, report th
 
 ## Recovered by hooks
 
-Five guarantees that a first pass gave up have been recovered as hooks in
+Seven guarantees that a first pass gave up have been recovered as hooks in
 `.claude/hooks/`. They cover shape, never judgment; the parent's checkpoint after
 every implementer return is unchanged.
 
@@ -104,25 +140,35 @@ file, which also keeps it correct if two planners ever run at once. A planner
 returning its documented `## Blocked` shape is left alone; that is a refusal, not
 a drift.
 
+**Scout question and citations** (`zz-readagent-format`, `PreToolUse` +
+`PostToolUse`). Upstream's `readsubagent` was an MCP tool with a required
+`question` argument and typed `paths`/`symbols`/`searchTerms`/`lineRanges`
+optionals — and its scope boundary ("not a reasoning, review, or
+implementation-analysis agent") was restated a dozen times across
+`MAIN_READSUBAGENT_PROMPT` and `promptGuidelines` precisely because *nothing
+enforced it*. This hook enforces both: a dispatch needs a `Question:` line, and
+a question asking for a verdict — correctness, bug-hunting, review, "should we",
+root cause — is denied and routed to the role that owns it. On return it requires
+the report to lead with `## Answer` and to cite at least one `path:line`, because
+an uncited scout report is the role's characteristic failure: it reads as
+grounded and isn't. The scope check is deliberately matched against the question
+alone, so "we're chasing a bug in this area" as *context* doesn't deny a
+perfectly good "where is X validated?".
+
+**The delegation graph** (`zz-subagent-nesting-guard`, `PreToolUse`). Pi encoded
+who may call whom in each plug's `DEFAULT_TOOLS` / `EXCLUDED_CHILD_TOOLS`. Native
+frontmatter reduces that to one bit — `Agent` present or absent — because a
+subagent definition ignores the type list inside `Agent(...)`. The hook restores
+the graph: a dispatch carrying an `agent_id` is denied unless it targets
+`zz-readagent`, so the four scouting roles can scout and nothing more. Without it,
+granting `Agent` for the scout would also let an implementer spawn implementers,
+or vet its own diff.
+
 What they do **not** recover: nothing verifies that a `zz-brainstormer` call
 preceded the design, or that the parent actually read what came back.
 
 ## Deliberately not included
 
-- **`readsubagent` grounding.** Upstream (`zzHostWebsite`) adds a `readsubagent`
-  skill backed by an MCP server that spawns a headless local-model child for
-  cheap cited file inspection, plus hooks that nudge the parent toward it and
-  block Claude's generic Explore scout. Excluded from this distribution to keep
-  it dependency-free — and because `readsubagent` is absent, Claude's built-in
-  `Explore` scout stays **enabled** here: upstream blocks it only because
-  `readsubagent` replaces it, so porting that block would subtract capability
-  rather than redirect it. The cost is context: grounding reads land in the parent's
-  and each subagent's own context instead of being summarized elsewhere. The
-  agent prompts here were rewritten accordingly — they no longer reference a
-  delegated inspection tool, so re-adding one later means editing the `tools:`
-  frontmatter and the "How to work" step in four files (`zz-vetter` is excluded
-  from delegated inspection by design: a verifier that delegates its inspection
-  is not verifying).
 - **`promptenrichsubagent`** — user-triggered prompt enrichment; Claude Code has
   no equivalent trigger point, and it was optional in zzPi too.
 - **`design-loop`** — the orchestrated brainstorm→select→design loop. The parent
@@ -135,7 +181,7 @@ preceded the design, or that the parent actually read what came back.
 ## Status
 
 First distribution copy plus the enforcement hooks. Both implementations are
-covered: the three suites under `.claude/hooks/tests/` run against the shell
+covered: the five suites under `.claude/hooks/tests/` run against the shell
 hooks by default and against the PowerShell ports with `ZZ_HOOK_IMPL=ps1`, and
 both pass. Client installers (`install-claude-subagents.{sh,ps1}`, catalog
 entries, manifest) are a follow-up and intentionally not built yet.

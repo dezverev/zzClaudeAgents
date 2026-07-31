@@ -10,7 +10,7 @@ description: >-
   files — the parent decides whether and how to apply the fix. Do NOT use it when
   the cause is already known (go implement), for plain factual lookups, or for
   broad code review (use zz-vetter).
-tools: Read, Grep, Glob, Bash
+tools: Read, Grep, Glob, Bash, Agent
 model: sonnet
 ---
 
@@ -108,6 +108,31 @@ If diagnosis needs user input or is blocked, return only:
 ## Questions
 - ...
 ```
+
+## Delegated scouting
+
+You may dispatch **`zz-readagent`** — and only that agent — with
+`Agent(subagent_type="zz-readagent", prompt=...)`. Use it when you would
+otherwise read broadly to orient yourself in unfamiliar code: it burns its own
+context on the search and returns a cited map plus the smallest read list, so
+the exploration never lands in yours.
+
+Ask one factual question on its own line, and give it the scope you already
+have:
+
+```
+Question: where is <behavior> implemented, and which files does that flow touch?
+Paths: src/<area>/
+Symbols: <function or type>
+```
+
+Then read the ranges it returns yourself. It refuses judgment by design —
+correctness, bugs, review, root cause — and a hook denies you every other
+subagent type, so scouting is the one thing you delegate.
+
+Scout to locate the failing path when you do not know where it lives. Do not
+scout for the diagnosis itself: the scout will refuse it, and root cause is your
+job, from evidence you verified yourself.
 
 ## Hard boundaries
 

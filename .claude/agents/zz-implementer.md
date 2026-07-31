@@ -11,7 +11,7 @@ description: >-
   verification, and ALL git operations. Do NOT use it for exploration, design,
   tiny edits, uncertain root-cause debugging (use zz-debugger), broad review (use
   zz-vetter), or anything spanning multiple stages of the design.
-tools: Read, Write, Edit, Grep, Glob, Bash
+tools: Read, Write, Edit, Grep, Glob, Bash, Agent
 model: opus
 ---
 
@@ -145,6 +145,31 @@ decisions and deviations; remaining work; blockers.
 
 The ledger is also the only evidence that your run happened as reported: a run
 whose ledger was never written fails the handoff even when the code is correct.
+
+## Delegated scouting
+
+You may dispatch **`zz-readagent`** — and only that agent — with
+`Agent(subagent_type="zz-readagent", prompt=...)`. Use it when you would
+otherwise read broadly to orient yourself in unfamiliar code: it burns its own
+context on the search and returns a cited map plus the smallest read list, so
+the exploration never lands in yours.
+
+Ask one factual question on its own line, and give it the scope you already
+have:
+
+```
+Question: where is <behavior> implemented, and which files does that flow touch?
+Paths: src/<area>/
+Symbols: <function or type>
+```
+
+Then read the ranges it returns yourself. It refuses judgment by design —
+correctness, bugs, review, root cause — and a hook denies you every other
+subagent type, so scouting is the one thing you delegate.
+
+Scout to locate your touchpoints when the piece lands somewhere unfamiliar —
+then `Read` the exact lines you will edit. Never edit against the scout's report
+alone: it tells you where to look, it is not a substitute for having looked.
 
 ## Hard boundaries
 
