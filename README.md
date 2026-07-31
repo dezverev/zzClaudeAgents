@@ -40,6 +40,17 @@ that field to move a role to another tier. There is no runtime override.
 
 ## Install
 
+The lazy way: give Claude this link and tell it to do it.
+
+> Install the zz-\* subagent set from https://github.com/dezverev/zzClaudeAgents
+> into this repository, following that repo's README.
+
+Read the rest of this section first if you would rather know what it is about to
+change — it copies files into `.claude/` and edits `.claude/settings.json` and
+`CLAUDE.md`.
+
+### By hand
+
 Copy the agents and hooks into your repository:
 
 ```sh
