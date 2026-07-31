@@ -28,18 +28,11 @@ check_empty() {
 }
 
 
-# Which implementation to exercise: sh (default) or ps1.
-IMPL="${ZZ_HOOK_IMPL:-sh}"
-PWSH="${ZZ_PWSH:-pwsh}"
 run_hook() { # basename [args...]
   base="$1"; shift
-  if [ "$IMPL" = "ps1" ]; then
-    out="$("$PWSH" -NoProfile -File "$HOOKS/$base.ps1" "$@" 2>&1)"
-  else
-    out="$("$HOOKS/$base.sh" "$@")"
-  fi
+  out="$("$HOOKS/$base.sh" "$@")"
   [ -z "$(printf '%s' "$out" | tr -d '[:space:]')" ] && return 0
-  # Normalize both implementations to pretty JSON so expectations match.
+  # Normalize to pretty JSON so expectations match.
   printf '%s' "$out" | jq . 2>/dev/null || printf '%s' "$out"
 }
 
