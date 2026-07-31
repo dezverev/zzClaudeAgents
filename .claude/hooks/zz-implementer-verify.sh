@@ -163,9 +163,13 @@ if [ -f "$ABS_LEDGER" ]; then
     suffix = "% -->"
     n = 0; bad = ""
   }
-  index($0, run) > 0 {
+  # Select on the marker prefix for THIS run, not on the run ID anywhere in the
+  # line. Prose that names the run (a ledger header, say) is not a marker and
+  # must not break parsing — and selecting by prefix still leaves a marker that
+  # is malformed *after* the prefix to fail closed below. Markers from another
+  # run carry a different id and are correctly skipped.
+  index(trim($0), prefix) == 1 {
     line = trim($0); sub(/\r$/, "", line)
-    if (index(line, prefix) != 1) { bad = "A line mentions the run ID but is not a well-formed checkpoint marker: " line; exit }
     if (substr(line, length(line) - length(suffix) + 1) != suffix) { bad = "Malformed checkpoint marker (must end with `% -->`): " line; exit }
     mid = substr(line, length(prefix) + 1, length(line) - length(prefix) - length(suffix))
     p = index(mid, ":")

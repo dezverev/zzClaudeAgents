@@ -166,6 +166,34 @@ OUT="$(verify "$GOOD_REPORT")"
 check "confidence mismatch blocked" '"decision": "block"' "$OUT"
 check "mismatch explained"          'MISMATCH' "$OUT"
 
+# A ledger header naming the run is prose, not a marker: it must not break
+# parsing, and the substantive check (reported == minimum) must still surface.
+reset_snapshot
+write_ledger "# Ledger
+Run ID: $RUNID
+<!-- zz-confidence:$RUNID:initial:90% -->
+<!-- zz-confidence:$RUNID:final:88% -->"
+OUT="$(verify "$GOOD_REPORT")"
+check "prose mention of the run ID is ignored" 'handoffAccepted: true' "$OUT"
+
+# ...but a marker malformed after the prefix still fails closed.
+reset_snapshot
+write_ledger "# Ledger
+<!-- zz-confidence:$RUNID:initial:90% -->
+<!-- zz-confidence:$RUNID:final:88 -->"
+OUT="$(verify "$GOOD_REPORT")"
+check "marker missing its % still rejected" 'Malformed checkpoint marker' "$OUT"
+
+# A previous run's markers must not be mistaken for this run's.
+reset_snapshot
+write_ledger "# Ledger
+<!-- zz-confidence:99999999-8888-7777-6666-555555555555:initial:50% -->
+<!-- zz-confidence:99999999-8888-7777-6666-555555555555:final:50% -->
+<!-- zz-confidence:$RUNID:initial:90% -->
+<!-- zz-confidence:$RUNID:final:88% -->"
+OUT="$(verify "$GOOD_REPORT")"
+check "a prior run's markers are ignored" 'handoffAccepted: true' "$OUT"
+
 reset_snapshot
 write_ledger "# Ledger (no markers)"
 OUT="$(verify "$GOOD_REPORT")"

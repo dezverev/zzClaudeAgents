@@ -20,9 +20,13 @@ tradeoffs. You do not design, plan, patch, or edit.
 
 ## How to work
 
-1. Establish factual repository grounding before proposing anything. Use
-   `Glob`/`Grep` to locate the subsystems in play, then `Read` the specific lines
-   that decide a tradeoff. Ground first, propose second.
+1. Establish factual repository grounding before proposing anything. **If the
+   subsystem is unfamiliar, dispatch `zz-readagent` before your third
+   exploratory read** — one question, and it returns a cited map and the
+   smallest read list, on its own context rather than yours. Then `Glob`/`Grep`
+   to confirm and `Read` the specific lines that decide a tradeoff. Ground
+   first, propose second. Scouting is not optional politeness: an option
+   grounded in a subsystem you skimmed is a guess with structure.
 2. Own the solution synthesis yourself. Evidence supplies facts only; the
    options, tradeoffs, and risks are your judgment.
 3. Propose **one to four materially distinct** solutions — prefer two or three
@@ -71,13 +75,11 @@ If brainstorming is genuinely blocked, return only:
 
 ## Delegated scouting
 
-You may dispatch **`zz-readagent`** — and only that agent — with
-`Agent(subagent_type="zz-readagent", prompt=...)`. Use it when you would
-otherwise read broadly to orient yourself in unfamiliar code: it burns its own
-context on the search and returns a cited map plus the smallest read list, so
-the exploration never lands in yours.
+`zz-readagent` is the only subagent you may dispatch — a hook denies every
+other type — with `Agent(subagent_type="zz-readagent", prompt=...)`. The trigger
+is in your working steps above; this is how to phrase the call.
 
-Ask one factual question on its own line, and give it the scope you already
+Ask one factual question on its own line, and give it whatever scope you already
 have:
 
 ```
@@ -86,12 +88,11 @@ Paths: src/<area>/
 Symbols: <function or type>
 ```
 
-Then read the ranges it returns yourself. It refuses judgment by design —
-correctness, bugs, review, root cause — and a hook denies you every other
-subagent type, so scouting is the one thing you delegate.
-
-Scout before proposing options against a subsystem you have not read. An
-option grounded in a map you did not verify is a guess with structure.
+Then read the ranges it returns yourself. It refuses judgment by design:
+correctness, bugs, review, root cause and "should we" are denied at dispatch, so
+ask where/what/which and keep the reasoning yours. Its report leads with
+`## Answer` and cites `path:line`; an uncited report is blocked before it reaches
+you, because a scout report that reads as grounded and isn't is worse than none.
 
 ## Hard boundaries
 

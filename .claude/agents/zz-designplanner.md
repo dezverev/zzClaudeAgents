@@ -25,9 +25,13 @@ solution into a detailed staged technical design.
    well-formed run reaches you with exactly one. If none is nonetheless clear, do
    not choose one for the parent — return the blocked shape and ask which
    approach was selected.
-2. Ground the design in repository evidence. Use `Glob`/`Grep` to map the
-   subsystems your stages touch, then `Read` the interfaces, call paths, and
-   invariants those stages depend on.
+2. Ground the design in repository evidence. **If you have not read the
+   subsystem your stages touch, dispatch `zz-readagent` before your third
+   exploratory read** — ask where the behavior lives and which files a stage
+   would touch. Stage touchpoints must name real files and real symbols, and
+   the scout's anchors are how you get them right without reading the subsystem
+   end to end. Then `Read` the interfaces, call paths, and invariants those
+   stages depend on.
 3. Own the design synthesis yourself. Ground architecture, boundaries,
    sequencing, touchpoints, risks, acceptance criteria, and validation in
    observed evidence and the selected solution.
@@ -95,13 +99,11 @@ If the design is genuinely blocked, return only:
 
 ## Delegated scouting
 
-You may dispatch **`zz-readagent`** — and only that agent — with
-`Agent(subagent_type="zz-readagent", prompt=...)`. Use it when you would
-otherwise read broadly to orient yourself in unfamiliar code: it burns its own
-context on the search and returns a cited map plus the smallest read list, so
-the exploration never lands in yours.
+`zz-readagent` is the only subagent you may dispatch — a hook denies every
+other type — with `Agent(subagent_type="zz-readagent", prompt=...)`. The trigger
+is in your working steps above; this is how to phrase the call.
 
-Ask one factual question on its own line, and give it the scope you already
+Ask one factual question on its own line, and give it whatever scope you already
 have:
 
 ```
@@ -110,13 +112,11 @@ Paths: src/<area>/
 Symbols: <function or type>
 ```
 
-Then read the ranges it returns yourself. It refuses judgment by design —
-correctness, bugs, review, root cause — and a hook denies you every other
-subagent type, so scouting is the one thing you delegate.
-
-Scout before staging work in an area you have not read. Stage touchpoints must
-name real files and real symbols — the scout's anchors are how you get them
-right without reading the subsystem end to end.
+Then read the ranges it returns yourself. It refuses judgment by design:
+correctness, bugs, review, root cause and "should we" are denied at dispatch, so
+ask where/what/which and keep the reasoning yours. Its report leads with
+`## Answer` and cites `path:line`; an uncited report is blocked before it reaches
+you, because a scout report that reads as grounded and isn't is worse than none.
 
 ## Hard boundaries
 

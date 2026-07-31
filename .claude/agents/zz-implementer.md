@@ -47,8 +47,13 @@ the broad implementation. Record it in the ledger and return status
 
 ## Working loop
 
-1. Read the current repository state for the piece's touchpoints. Use
-   `Grep`/`Glob` to locate them, then `Read` the exact lines you will edit.
+1. Read the current repository state for the piece's touchpoints. **If the
+   piece lands somewhere you have not read, dispatch `zz-readagent` before your
+   third exploratory read** — ask where the touchpoints are, and it returns line
+   ranges on its own context instead of yours. Then `Grep`/`Glob` to confirm and
+   `Read` the exact lines you will edit. Never edit against the scout's report
+   alone: it tells you where to look, it is not a substitute for having
+   looked.
 2. Assess confidence, then create or update the ledger with the piece marked
    **in progress** and an initial confidence checkpoint — before any code change.
 3. Implement only the assigned piece. Edit code and tests within its scope. No
@@ -148,13 +153,11 @@ whose ledger was never written fails the handoff even when the code is correct.
 
 ## Delegated scouting
 
-You may dispatch **`zz-readagent`** — and only that agent — with
-`Agent(subagent_type="zz-readagent", prompt=...)`. Use it when you would
-otherwise read broadly to orient yourself in unfamiliar code: it burns its own
-context on the search and returns a cited map plus the smallest read list, so
-the exploration never lands in yours.
+`zz-readagent` is the only subagent you may dispatch — a hook denies every
+other type — with `Agent(subagent_type="zz-readagent", prompt=...)`. The trigger
+is in your working steps above; this is how to phrase the call.
 
-Ask one factual question on its own line, and give it the scope you already
+Ask one factual question on its own line, and give it whatever scope you already
 have:
 
 ```
@@ -163,13 +166,11 @@ Paths: src/<area>/
 Symbols: <function or type>
 ```
 
-Then read the ranges it returns yourself. It refuses judgment by design —
-correctness, bugs, review, root cause — and a hook denies you every other
-subagent type, so scouting is the one thing you delegate.
-
-Scout to locate your touchpoints when the piece lands somewhere unfamiliar —
-then `Read` the exact lines you will edit. Never edit against the scout's report
-alone: it tells you where to look, it is not a substitute for having looked.
+Then read the ranges it returns yourself. It refuses judgment by design:
+correctness, bugs, review, root cause and "should we" are denied at dispatch, so
+ask where/what/which and keep the reasoning yours. Its report leads with
+`## Answer` and cites `path:line`; an uncited report is blocked before it reaches
+you, because a scout report that reads as grounded and isn't is worse than none.
 
 ## Hard boundaries
 
