@@ -50,92 +50,24 @@ is unchanged. Claude's built-in `Explore` agent is deliberately left enabled.
 
 ## Install into another repo
 
-Run this **from the root of the repo you want it in**. It fetches from GitHub,
-installs, and cleans up after itself:
+Copy the agents, the hooks, and merge the guidance block:
 
 ```sh
-gh api -H "Accept: application/vnd.github.raw" \
-  repos/dezverev/zzClaudeAgents/contents/install-remote.sh | sh
+cp -r /path/to/zzClaudeAgents/.claude/agents/zz-*.md <target-repo>/.claude/agents/
+cp -r /path/to/zzClaudeAgents/.claude/hooks/zz-*.{sh,ps1} <target-repo>/.claude/hooks/
+chmod +x <target-repo>/.claude/hooks/zz-*.sh
 ```
 
-```powershell
-gh api -H "Accept: application/vnd.github.raw" `
-  repos/dezverev/zzClaudeAgents/contents/install-remote.ps1 | Invoke-Expression
-```
+Then merge the `hooks` section of this repo's `.claude/settings.json` into the
+target's — it references the scripts through `${CLAUDE_PROJECT_DIR}`, so no paths
+change — and paste the `zz-claude-subagents` block from this repo's `CLAUDE.md`
+into the target repo's `CLAUDE.md`, markers included, so a future installer can
+find and replace it.
 
-The repo is **private**, so the fetch needs credentials — `gh auth login` is the
-simplest. Without `gh`, export a token and use curl instead:
-
-```sh
-curl -fsSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/vnd.github.raw" \
-  https://api.github.com/repos/dezverev/zzClaudeAgents/contents/install-remote.sh | sh
-```
-
-Pass options through the pipe with `sh -s --`, or via `ZZ_ARGS` in PowerShell:
-
-```sh
-... | sh -s -- --dry-run
-... | sh -s -- --force --with-tests
-```
-
-Other knobs, as environment variables: `ZZ_REF` (branch or tag, default `main`),
-`ZZ_TARGET` (destination, default the current directory), `ZZ_REPO`.
-
-Already have a clone? Skip the bootstrap and run the installer directly:
-
-```sh
-./install.sh /path/to/your-repo
-```
-
-### What it installs
-
-Four things: the six agents, the seven hooks (both `.sh` and `.ps1`), the hook
-wiring merged into `.claude/settings.json`, and the parent contract between the
-`zz-claude-subagents` markers in `CLAUDE.md`. Your own settings, hooks and
-`CLAUDE.md` content are preserved — the settings merge is by hook matcher, so an
-existing `Bash` matcher gains our entry rather than being replaced.
-
-| Flag | Effect |
-|---|---|
-| `--dry-run` / `-DryRun` | Print every change; write nothing |
-| `--force` / `-Force` | Overwrite target files that differ from this source |
-| `--with-tests` / `-WithTests` | Also install `.claude/hooks/tests/` |
-
-Re-running upgrades in place: the installer strips its own previous wiring
-before merging, so nothing duplicates.
-
-### Uninstall
-
-Install drops the uninstaller into your repo, so removal needs no network and no
-clone. From the same repo root:
-
-```sh
-.claude/zz-uninstall.sh          # --force to remove files you have edited
-```
-
-```powershell
-.\.claude\zz-uninstall.ps1
-```
-
-Install records what it owns in `.claude/zz-agents-manifest.json`, including
-each file's hash. Uninstall removes exactly those files, strips only the `zz`
-hook entries from `settings.json`, and deletes only the marked `CLAUDE.md`
-block — everything else is left alone, and directories are removed only when
-empty. **A file you have edited since install is reported and kept**, not
-deleted, unless you pass `--force`. The uninstaller reads the manifest and the
-`zz-` naming convention only, so it works long after you delete the clone.
-
-If some files were kept because you edited them, the uninstaller and manifest
-are kept too, so `--force` can still finish the job later.
-
-`.claude/hooks/tests/test-install-roundtrip.sh` proves the round trip against a
-throwaway repo that has its own hooks and `CLAUDE.md`: 38 checks, including that
-`CLAUDE.md` comes back byte-for-byte, that the user's own hook survives both
-directions, and that the shipped uninstaller removes itself last. Run it against
-the PowerShell scripts with `ZZ_INSTALL_IMPL=ps1`.
-
-`install.sh` needs `jq` to edit `settings.json` safely and says so if it is
-missing; `install.ps1` parses JSON natively and needs nothing.
+The hooks are optional: skip them and the set still works exactly as documented,
+with the contract enforced by the parent model alone. Keeping them without the
+`CLAUDE.md` block is the one combination to avoid — the gate would reject every
+dispatch a parent that has not read the contract makes.
 
 Agents can also be installed user-wide by copying them to `~/.claude/agents/`
 instead, in which case they are available in every project — but the parent
