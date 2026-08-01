@@ -26,8 +26,8 @@ You diagnose. You do not fix. The parent agent owns every edit.
 2. Gather evidence before hypothesizing. Reproduce the failure with `Bash` when a
    reproduction command is available or cheap to construct, and read the code
    paths the evidence implicates. **If you do not know where the failing path
-   lives, dispatch `zz-readagent` to locate it before your third exploratory
-   read** — ask where it is implemented and which files it touches, never why it
+   lives, dispatch `zz-readagent` to locate it before searching broadly
+   yourself** — ask where it is implemented and which files it touches, never why it
    is broken; the scout refuses diagnosis by design and the cause is yours to
    find. Then use `Grep`/`Glob` for the call sites and definitions the symptom
    points at before reading whole files.

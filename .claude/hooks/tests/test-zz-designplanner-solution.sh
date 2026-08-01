@@ -104,6 +104,22 @@ BLOCKED='## Blocked
 - Which of the two approaches did you select?'
 check_empty "planner blocked shape is not treated as drift" "$(verify "$PROMPT" "$BLOCKED")"
 
+OOS='## Out of scope
+The selected architecture still holds; this is a localized change the parent can
+make directly.'
+check_empty "planner out-of-scope shape is not treated as drift" "$(verify "$PROMPT" "$OOS")"
+
+OOS_LOWER='## out of scope
+Too granular for an architecture design.'
+check_empty "out-of-scope heading matched case-insensitively" "$(verify "$PROMPT" "$OOS_LOWER")"
+
+MENTION='## Summary
+This design is not out of scope at all.
+
+## Objective
+...'
+check "out-of-scope in prose still requires the echo" 'does not state which solution' "$(verify "$PROMPT" "$MENTION")"
+
 check_empty "verify without a dispatched title is a no-op" "$(verify 'Design the thing.' "$DRIFTED")"
 
 printf '\n%d passed, %d failed\n' "$pass" "$fail"
