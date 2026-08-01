@@ -48,8 +48,8 @@ the broad implementation. Record it in the ledger and return status
 ## Working loop
 
 1. Read the current repository state for the piece's touchpoints. **If the
-   piece lands somewhere you have not read, dispatch `zz-readagent` before your
-   third exploratory read** — ask where the touchpoints are, and it returns line
+   piece lands somewhere you have not read, dispatch `zz-readagent` before
+   exploring it yourself** — ask where the touchpoints are, and it returns line
    ranges on its own context instead of yours. Then `Grep`/`Glob` to confirm and
    `Read` the exact lines you will edit. Never edit against the scout's report
    alone: it tells you where to look, it is not a substitute for having

@@ -137,8 +137,9 @@ returned plan's echoed title must match the dispatched one or the return is
 blocked. It is stateless — `PostToolUse` carries `tool_input`, so the expected
 title is recomputed from the original prompt rather than trusted from a state
 file, which also keeps it correct if two planners ever run at once. A planner
-returning its documented `## Blocked` shape is left alone; that is a refusal, not
-a drift.
+returning one of its documented refusals — `## Blocked`, or `## Out of scope`
+when the request was too granular to warrant an architecture design — is left
+alone; that is a refusal, not a drift.
 
 **Scout question and citations** (`zz-readagent-format`, `PreToolUse` +
 `PostToolUse`). Upstream's `readsubagent` was an MCP tool with a required
@@ -165,7 +166,11 @@ granting `Agent` for the scout would also let an implementer spawn implementers,
 or vet its own diff.
 
 What they do **not** recover: nothing verifies that a `zz-brainstormer` call
-preceded the design, or that the parent actually read what came back.
+preceded the design, or that the parent actually read what came back. Nor can
+anything check the altitude question — whether a dispatch was a principal-level
+architectural call or a routine decision the parent should have made itself.
+That boundary lives in the role descriptions and in the `## Out of scope`
+return each architecture agent can give, both of which are judgment, not shape.
 
 ## Deliberately not included
 

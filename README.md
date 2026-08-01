@@ -9,9 +9,9 @@ without it.
 
 | Agent | Purpose | Model | Writes files |
 |---|---|---|---|
-| `zz-readagent` | Focused repository research | sonnet | no |
-| `zz-brainstormer` | Solution options and tradeoffs | sonnet | no |
-| `zz-designplanner` | Implementation-ready designs | opus | no |
+| `zz-readagent` | Repository exploration and cited read plans | sonnet | no |
+| `zz-brainstormer` | Principal-level architecture options | sonnet | no |
+| `zz-designplanner` | Staged architecture designs | opus | no |
 | `zz-debugger` | Evidence-based diagnosis | sonnet | no |
 | `zz-implementer` | One bounded implementation piece | opus | **yes** |
 | `zz-vetter` | Independent adversarial review | sonnet | no |
@@ -72,7 +72,9 @@ The hooks are optional; the set works with the contract enforced by the parent
 model alone. Keeping the hooks *without* the `CLAUDE.md` block is the one
 combination to avoid — the gate would reject every dispatch.
 
-Verify with `/agents` in Claude Code.
+Verify by asking the session which subagents are available. (The `/agents`
+wizard has been removed from Claude Code; agents are files now, edited directly
+in `.claude/agents/` or `~/.claude/agents/`.)
 
 ## Test
 
@@ -84,9 +86,16 @@ for t in .claude/hooks/tests/test-*.sh; do bash "$t"; done
 
 - The parent owns decomposition, sequencing, integration, final verification,
   and all git operations.
-- Use `zz-brainstormer` before design when multiple approaches have meaningful
-  tradeoffs, then explicitly select one.
-- Use `zz-designplanner` for non-trivial selected approaches.
+- Use `zz-readagent` before exploratory parent reads whenever the exact files
+  and ranges are not already known; it returns a subsystem map and exact cited
+  ranges in reading order.
+- Use `zz-brainstormer` only when materially different architecture approaches
+  require a principal-level decision, then explicitly select one.
+- Use `zz-designplanner` when the selected architecture warrants a staged
+  implementation design.
+- Keep localized design choices, implementation-step decisions, and small
+  design-document updates with the parent. Re-engage the architecture agents
+  only for an overall redesign.
 - Give `zz-implementer` one bounded piece from an implementation document under
   `docs/artifacts/implementationdocs/`.
 - Review important artifacts with three independent `zz-vetter` lenses:

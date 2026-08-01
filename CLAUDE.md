@@ -14,34 +14,44 @@ git operations. Never delegate those.
 
 Launch a role with `Agent(subagent_type="<name>", prompt=...)`. Each role is a
 tool you call deliberately, not a pipeline stage you must run — a one-line doc
-fix needs none of them; a cross-cutting feature may use all six.
+fix needs none of them; a cross-cutting feature may use all six. You handle
+routine development decisions and small changes yourself.
 
 ### When to call which
 
 | Situation | Call |
 |---|---|
-| You are about to read into an unfamiliar subsystem, or need a factual where/what/which answer | `zz-readagent` |
-| Two or more materially different approaches could work, and the choice matters | `zz-brainstormer` |
-| An approach is selected and the work is non-trivial or multi-stage | `zz-designplanner` |
+| You are about to explore, and do not already know the exact files and ranges — or you need a factual where/what/which answer | `zz-readagent` |
+| Two or more approaches would materially change architecture, and the call is a principal-level one | `zz-brainstormer` |
+| One architecture is selected and warrants a staged, implementation-ready design | `zz-designplanner` |
 | Something is broken and the cause is not already obvious | `zz-debugger` |
 | An approved design exists and you are ready to build one bounded piece | `zz-implementer` |
 | You are about to rely on a plan, a diff, or a completion claim that matters | `zz-vetter` ×3 |
 
 ### Mandatory usage rules
 
-**`zz-readagent`** — read-only scout. Call it *before* reading into an
-unfamiliar area: it burns its own context on the search and returns a cited map
-plus the smallest read list, so the grounding reads never land in yours. Ask one
-factual question on its own line as `Question: <where/what/which>`, then give it
-whatever scope you already have (paths, symbols, search terms, line ranges) as
-free text. Then read the ranges it returns yourself.
+**`zz-readagent`** — read-only scout, and your default before exploring. It
+burns its own context on the search and returns a cited map plus an ordered read
+list, so the grounding reads never land in yours. The trigger is **knowledge
+ambiguity, not task size** or how many tool calls you expect: dispatch it before
+broad `Glob`/`Grep`/`Read` whenever you do not already know the exact files and
+ranges. Skip it only when you do know them, when the context is already in the
+thread, or when the user asked for a direct read.
+
+Ask one factual question on its own line as `Question: <where/what/which>`, then
+give it whatever scope you already have (paths, symbols, search terms, line
+ranges) as free text. For exploratory archaeology, ask for the subsystem map,
+the deciding definitions and their wiring, the relevant tests or contracts,
+exact `path:start-end` ranges in reading order, search anchors, and what to
+avoid for now. If the report comes back vague, ask a narrower follow-up rather
+than widening your own search. Then read the ranges it returns yourself —
+critical ranges still need your eyes.
 
 It refuses judgment by design — correctness, bugs, review, root cause, and
 "should we" are denied at dispatch and routed to `zz-vetter`, `zz-debugger`, or
 `zz-brainstormer`. Its report must lead with `## Answer` and cite `path:line`;
 an uncited report is blocked, because a scout report that reads as grounded and
-isn't is worse than none. Skip it when you already know the file and the range —
-just read it.
+isn't is worse than none.
 
 It is the one role the other agents may also call: `zz-brainstormer`,
 `zz-designplanner`, `zz-debugger`, and `zz-implementer` carry the `Agent` tool
@@ -50,18 +60,30 @@ context too. `zz-vetter` deliberately cannot — a verifier that delegates its
 inspection is not verifying. A hook denies every other nested dispatch, so no
 child can spawn an implementer, a vetter, or a second design.
 
-**`zz-brainstormer`** — read-only. Call it *before* designing, never after. Give
-it the problem, known constraints, and relevant paths. It returns options and
-tradeoffs only. **You or the user select one solution** — the brainstormer's
-recommendation is input, not a decision.
+**`zz-brainstormer`** — read-only. Call it *before* designing, never after, and
+only for a **principal-level call**: when two or more approaches would
+materially change architecture, system boundaries, data models, protocols,
+dependencies, migration strategy, or rollout. Give it the problem, known
+constraints, and relevant paths. It returns options and tradeoffs only. **You or
+the user select one solution** — the brainstormer's recommendation is input, not
+a decision.
 
-**`zz-designplanner`** — read-only. Call it only with **exactly one explicitly
+**`zz-designplanner`** — read-only. Call it when a selected architecture
+warrants a staged, implementation-ready design, with **exactly one explicitly
 selected solution**, named on its own line as `Selected solution: <exact title>`.
 A dispatch naming none or several is denied, and a returned plan that names a
 different solution than the one you sent is blocked — the planner does not get to
 reselect the approach. Rejected alternatives are fine as context below that line;
 just do not ask it to weigh them. It returns staged, implementation-ready design.
 Do not ask it for code or diffs.
+
+Call neither architecture role for a localized choice, a routine
+implementation-step decision, or a small update to an approved design. Those are
+yours, and you may maintain the design and implementation documents yourself
+between implementer runs. Both will return `## Out of scope` rather than
+manufacture an architectural question out of one — read that as a correct
+refusal and make the call. Re-engage them mid-implementation only when new
+evidence invalidates the overall direction and forces a redesign.
 
 **`zz-debugger`** — read-only diagnosis, no edits. Give it the failure, the
 reproduction command if you have one, and any relevant output. Use it before

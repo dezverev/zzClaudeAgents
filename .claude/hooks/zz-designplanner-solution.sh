@@ -107,9 +107,12 @@ Select one yourself (or ask the user) and dispatch with that single \`Selected s
     ')"
     [ -n "$REPORT" ] || exit 0
 
-    # A planner that legitimately refused (its documented blocked shape) is not
-    # a drifted plan — leave it for the parent to read.
-    if printf '%s' "$REPORT" | grep -qiE '^[ \t]*##[ \t]+blocked[ \t]*$'; then
+    # A planner that legitimately refused is not a drifted plan — leave it for
+    # the parent to read. Two documented refusals: `## Blocked` (it cannot
+    # proceed) and `## Out of scope` (the request was too granular to warrant an
+    # architecture design at all). Neither carries a `**Selected solution:**`
+    # line, and neither should be treated as drift.
+    if printf '%s' "$REPORT" | grep -qiE '^[ \t]*##[ \t]+(blocked|out of scope)[ \t]*$'; then
       exit 0
     fi
 
